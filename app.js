@@ -1,4 +1,3 @@
-
 // MoneyFlow - archivio locale e sincronizzazione Google Sheets
 const FALLBACK_CATEGORIES = {
   "SVAGO": ["colazione", "cappuccino", "aperitivo", "cena", "pranzo", "serata"],
@@ -57,9 +56,8 @@ function openDatabase() {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const database = req.result;
-      let store;
       if (!database.objectStoreNames.contains(STORE)) {
-        store = database.createObjectStore(STORE,{keyPath:"id"});
+        const store = database.createObjectStore(STORE,{keyPath:"id"});
         store.createIndex("date","date");
       }
       if (!database.objectStoreNames.contains(DELETE_STORE)) {
@@ -99,7 +97,6 @@ async function removeTombstone(id) {
   tx.objectStore(DELETE_STORE).delete(id);
   return new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
 }
-
 function escapeHtml(value) {
   return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
@@ -228,8 +225,8 @@ async function loadCategoriesFromGoogle(){
     }
   }catch(error){console.warn("Categorie Google non raggiungibili; uso quelle locali.",error);}
 }
-
-// Requests go through the Cloudflare Worker.
+// Requests go through the Cloudflare Worker. The access password is entered
+// on this device and kept locally; it is never included in the published source.
 function getWorkerPassword(){
   let password=localStorage.getItem(PASSWORD_STORAGE_KEY);
   if(!password){
@@ -266,6 +263,35 @@ async function requestApi(action,payload=null,retry=true){
 async function syncOne(params){
   return requestApi("sync",params);
 }
+
+async function pullFromGoogle(){
+  const result = await requestApi("list");
+  if(!Array.isArray(result.items)) throw new Error("Il server non ha restituito l'elenco dei movimenti.");
+
+  const [localItems,tombstones] = await Promise.all([allMovements(),allDeletions()]);
+  const localById = new Map(localItems.map(item=>[String(item.id),item]));
+  const deletedIds = new Set(tombstones.map(item=>String(item.id)));
+  const remoteIds = new Set(result.items.map(item=>String(item.id)));
+
+  for(const remote of result.items){
+    const id=String(remote.id);
+    if(deletedIds.has(id)) continue;
+    const local=localById.get(id);
+    if(local && local.syncStatus!=="synced") continue;
+    await putMovement({...remote,syncStatus:"synced",syncedAt:Date.now()});
+  }
+
+  for(const local of localItems){
+    if(local.syncStatus==="synced" && !remoteIds.has(String(local.id))){
+      const tx=db.transaction(STORE,"readwrite");
+      tx.objectStore(STORE).delete(local.id);
+      await new Promise((resolve,reject)=>{
+        tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+      });
+    }
+  }
+}
+
 async function syncAll(){
   if(syncInProgress)return;
   if(!navigator.onLine){showMessage("Sei offline: i movimenti restano in attesa sul telefono.",true);return;}
@@ -283,6 +309,7 @@ async function syncAll(){
       item.syncStatus="synced";item.syncedAt=Date.now();
       await putMovement(item);
     }
+    await pullFromGoogle();
     await refresh();
     showMessage("Sincronizzazione completata con Google Sheets.");
   }catch(error){
@@ -294,6 +321,7 @@ async function syncAll(){
   }
 }
 document.querySelectorAll(".type-btn").forEach(button=>button.addEventListener("click",()=>setMovementType(button.dataset.type)));
+
 $("movementForm").addEventListener("submit",async event=>{
   event.preventDefault();$("formMessage").classList.remove("error");
   const amount=Number($("amount").value.trim().replace(/\s/g,"").replace(",","."));
