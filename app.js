@@ -37,7 +37,8 @@ const formatDate = value => {
   return `${day}/${month}/${year}`;
 };
 function updateDateLabel(){
-  $("dateLabel").textContent=formatDate($("date").value||localDate());
+  const label=$("dateLabel");
+  if(label) label.textContent=formatDate($("date").value||localDate());
 }
 function openDatePicker(){
   const picker=$("datePicker");
@@ -343,13 +344,6 @@ $("movementForm").addEventListener("submit",async event=>{
     $("amount").focus();
     if(navigator.onLine)syncAll();
   }catch(error){console.error(error);showMessage("Non è stato possibile salvare il movimento.",true);}
-});
-$("dateButton").addEventListener("click",openDatePicker);
-$("datePicker").addEventListener("change",()=>{
-  if($("datePicker").value){
-    $("date").value=$("datePicker").value;
-    updateDateLabel();
-  }
 });
 $("syncButton").addEventListener("click",syncAll);
 $("cancelEditButton").addEventListener("click",()=>{
