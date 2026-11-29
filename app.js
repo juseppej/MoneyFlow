@@ -11,7 +11,7 @@ const FALLBACK_CATEGORIES = {
 };
 
 const API_URL = "https://script.google.com/macros/s/AKfycbyjsAlUTQh4Jpp5RooJk8x-gxLIbbzXX-WoO2wNuSHvbHTcTeWEs2bEKqyuY_TlXcTZAw/exec";
-const API_KEY = "mf_7f3a9c2e8b41d6a5f0c9e2b7a4d8136f";
+const API_KEY = "mf_9b6e2d8c4a7f1e5b3c0d9a6f2etdmamt";
 const DB_NAME = "MoneyFlowDB";
 const DB_VERSION = 2;
 const STORE = "movements";
