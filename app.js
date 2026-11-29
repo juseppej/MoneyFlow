@@ -1,3 +1,4 @@
+
 // MoneyFlow - archivio locale e sincronizzazione Google Sheets
 const FALLBACK_CATEGORIES = {
   "SVAGO": ["colazione", "cappuccino", "aperitivo", "cena", "pranzo", "serata"],
@@ -10,8 +11,8 @@ const FALLBACK_CATEGORIES = {
   "AUTOTRASPORTI": ["benzina vespa", "benzina punto", "diesel bmw", "manut.bmw", "manut.punto", "manut.vespa", "ricambi", "accessori"]
 };
 
-const API_URL = "https://script.google.com/macros/s/AKfycbyjsAlUTQh4Jpp5RooJk8x-gxLIbbzXX-WoO2wNuSHvbHTcTeWEs2bEKqyuY_TlXcTZAw/exec";
-const API_KEY = "mf_9b6e2d8c4a7f1e5b3c0d9a6f2etdmamt";
+const API_URL = "https://moneyflow-api.juseppej.workers.dev";
+const PASSWORD_STORAGE_KEY = "moneyflow_worker_password";
 const DB_NAME = "MoneyFlowDB";
 const DB_VERSION = 2;
 const STORE = "movements";
@@ -90,7 +91,6 @@ async function putMovement(item) {
 async function removeMovementLocal(item) {
   const tx = db.transaction([STORE,DELETE_STORE],"readwrite");
   tx.objectStore(STORE).delete(item.id);
-  // A delete instruction is retained locally until Google confirms it.
   tx.objectStore(DELETE_STORE).put({id:item.id, createdAt:Date.now()});
   return new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
 }
@@ -219,7 +219,7 @@ function loadForEdit(item){
 async function loadCategoriesFromGoogle(){
   if(!navigator.onLine)return;
   try{
-    const result=await jsonp({action:"categories"});
+    const result=await requestApi("categories");
     if(result.success&&result.categories&&Object.keys(result.categories).length){
       const cleaned={};
       for(const [macro,values] of Object.entries(result.categories))
@@ -229,28 +229,42 @@ async function loadCategoriesFromGoogle(){
   }catch(error){console.warn("Categorie Google non raggiungibili; uso quelle locali.",error);}
 }
 
-// JSONP avoids browser CORS restrictions with Apps Script ContentService.
-// Each request contains one movement, keeping the URL short and the operation idempotent.
-function jsonp(params){
-  return new Promise((resolve,reject)=>{
-    const callback="mfCallback_"+Date.now()+"_"+Math.random().toString(36).slice(2);
-    const script=document.createElement("script");
-    const query=new URLSearchParams({...params,key:API_KEY,callback});
-    const timer=setTimeout(()=>finish(new Error("Tempo scaduto nella comunicazione con Google.")),20000);
-    function finish(error,result){
-      clearTimeout(timer);delete window[callback];script.remove();
-      error?reject(error):resolve(result);
-    }
-    window[callback]=result=>finish(null,result);
-    script.onerror=()=>finish(new Error("Google Sheets non raggiungibile."));
-    script.src=`${API_URL}?${query.toString()}`;
-    document.head.appendChild(script);
-  });
+// Requests go through the Cloudflare Worker.
+function getWorkerPassword(){
+  let password=localStorage.getItem(PASSWORD_STORAGE_KEY);
+  if(!password){
+    password=window.prompt("Inserisci la password di accesso a MoneyFlow:");
+    if(!password) throw new Error("Password non inserita.");
+    localStorage.setItem(PASSWORD_STORAGE_KEY,password);
+  }
+  return password;
+}
+async function requestApi(action,payload=null,retry=true){
+  const password=getWorkerPassword();
+  let response;
+  try{
+    response=await fetch(API_URL,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({action,payload,password})
+    });
+  }catch(error){
+    throw new Error("Worker non raggiungibile. Verifica la connessione.");
+  }
+  let result;
+  try{result=await response.json();}
+  catch(error){throw new Error("Risposta non valida dal server.");}
+  if(response.status===401 && retry){
+    localStorage.removeItem(PASSWORD_STORAGE_KEY);
+    return requestApi(action,payload,false);
+  }
+  if(!response.ok || !result.success){
+    throw new Error(result.message||"Operazione non riuscita.");
+  }
+  return result;
 }
 async function syncOne(params){
-  const result=await jsonp({action:"sync",payload:JSON.stringify(params)});
-  if(!result||!result.success)throw new Error(result?.message||"Sincronizzazione non riuscita.");
-  return result;
+  return requestApi("sync",params);
 }
 async function syncAll(){
   if(syncInProgress)return;
