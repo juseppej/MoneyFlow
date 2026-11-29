@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17251f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MoneyFlow">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <title>MoneyFlow</title>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">Money<span>Flow</span></div>
+      <div class="eyebrow">GESTIONE PERSONALE</div>
+    </header>
+
+    <form id="movementForm" autocomplete="off">
+      <section class="entry-top">
+        <label class="amount-wrap" for="amount">
+          <span class="sr-only">Importo in euro</span>
+          <span class="currency">€</span>
+          <input id="amount" name="amount" type="text" inputmode="decimal"
+                 placeholder="0,00" aria-label="Importo" required>
+        </label>
+        <div class="type-switch" role="group" aria-label="Tipo movimento">
+          <button type="button" class="type-btn active out" data-type="uscita">OUT</button>
+          <button type="button" class="type-btn" data-type="entrata">IN</button>
+        </div>
+      </section>
+
+      <input id="date" name="date" type="hidden">
+
+      <section class="selection-section">
+        <div class="section-label">MACROAREA <span>*</span></div>
+        <div class="macro-grid" id="macroGrid" aria-label="Seleziona macroarea"></div>
+      </section>
+
+      <section class="selection-section category-section">
+        <div class="section-label">CATEGORIA <small>facoltativa</small></div>
+        <div class="category-grid" id="categoryGrid" aria-label="Seleziona categoria">
+          <div class="category-placeholder">Seleziona una macroarea</div>
+        </div>
+      </section>
+
+      <section class="extra-fields">
+        <label class="text-field">
+          <span>DETTAGLIO</span>
+          <input id="detail" type="text" maxlength="100" placeholder="Aggiungi un dettaglio">
+        </label>
+        <label class="text-field">
+          <span>NOTE</span>
+          <input id="notes" type="text" maxlength="300" placeholder="Aggiungi una nota">
+        </label>
+      </section>
+
+      <p class="form-message" id="formMessage" role="status" aria-live="polite"></p>
+      <button type="button" class="cancel-edit-btn" id="cancelEditButton" hidden>ANNULLA MODIFICA</button>
+
+      <section class="bottom-actions">
+        <button type="button" class="sync-btn pending" id="syncButton">
+          <span class="sync-dot"></span><span>SINCRO</span>
+        </button>
+        <button class="save-btn" type="submit">REGISTRA</button>
+        <button type="button" class="date-btn" id="dateButton" aria-label="Scegli la data del movimento">
+          <span class="date-icon" aria-hidden="true">▦</span>
+          <span id="dateLabel">29/11/2026</span>
+        </button>
+        <input id="datePicker" class="date-picker-input" type="date" tabindex="-1" aria-hidden="true">
+        <div class="monthly-total" aria-live="polite">
+          <span>USCITE MESE</span>
+          <strong id="monthOut">€ 0,00</strong>
+        </div>
+      </section>
+      <p class="required-note">* Seleziona una macroarea per registrare</p>
+    </form>
+
+    <section class="recent-section">
+      <div class="recent-heading">
+        <div>
+          <div class="section-label">ARCHIVIO LOCALE</div>
+          <h2>Ultimi movimenti</h2>
+        </div>
+        <span class="count" id="movementCount">0</span>
+      </div>
+      <div id="movementList" class="movement-list">
+        <div class="empty-state">Ancora nessun movimento.</div>
+      </div>
+    </section>
+
+    <footer>MoneyFlow · I dati vengono conservati su questo dispositivo.</footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
