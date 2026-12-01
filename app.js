@@ -349,7 +349,7 @@ async function pullFromGoogle(){
   }
 }
 
-async function syncAll(){
+async function syncAll(options={}){
   if(syncInProgress)return;
   if(!navigator.onLine){showMessage("Sei offline: i movimenti restano in attesa sul dispositivo.",true);return;}
   if(!BACKEND_CONFIGURED){showMessage("Backend non raggiungibile o non configurato. I dati restano sul dispositivo e verrà riprovato.",true);return;}
@@ -368,7 +368,7 @@ async function syncAll(){
       await putMovement(item);
     }
     await pullFromGoogle();
-    await syncRecurringRules();
+    if(!options.skipRecurring) await syncRecurringRules();
     await refresh();
     showMessage("Sincronizzazione completata con Google Sheets.");
   }catch(error){
@@ -651,7 +651,7 @@ $("cancelEditButton").addEventListener("click",()=>{
 window.addEventListener("online",()=>{if(BACKEND_CONFIGURED){showMessage("Connessione ripristinata: sincronizzazione in corso.");syncAll();}});
 (async function init(){
   $("date").value=localDate();updateDateLabel();populateMacros();populateCategories();
-  try{db=await openDatabase();await refresh();await loadCategoriesFromGoogle();populateRecurringMacros();populateRecurringCategories();if(navigator.onLine&&BACKEND_CONFIGURED){try{await syncRecurringRules();}catch(error){console.warn("Ricorrenti Google non raggiungibili: uso la copia locale.",error);}}await processDueRecurring();await renderRecurring();if(navigator.onLine&&BACKEND_CONFIGURED)await syncAll();}
+  try{db=await openDatabase();await refresh();await loadCategoriesFromGoogle();populateRecurringMacros();populateRecurringCategories();if(navigator.onLine&&BACKEND_CONFIGURED){try{await syncRecurringRules();}catch(error){console.warn("Ricorrenti Google non raggiungibili: uso la copia locale.",error);}}await processDueRecurring();await renderRecurring();if(navigator.onLine&&BACKEND_CONFIGURED)await syncAll({skipRecurring:true});}
   catch(error){console.error(error);showMessage("Impossibile aprire l'archivio locale.",true);}
   if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("./sw.js").catch(console.warn);
 })();
