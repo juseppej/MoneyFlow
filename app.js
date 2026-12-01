@@ -397,6 +397,7 @@ function recurringRequest(mode, value){
     const store=tx.objectStore(RECURRING_STORE);
     let req;
     if(mode==="readonly") req=store.getAll();
+    else if(mode==="delete") req=store.delete(value);
     else if(value===null) req=store.clear();
     else req=store.put(value);
     tx.oncomplete=()=>resolve(req?req.result:undefined);
@@ -415,6 +416,11 @@ async function syncRecurringRules(){
   if(!navigator.onLine || !BACKEND_CONFIGURED) return;
   const local=await allRecurring();
   for(const item of local){
+    if(item.deleted){
+      await requestApi("recurring-delete",{id:String(item.id)});
+      await recurringRequest("delete",String(item.id));
+      continue;
+    }
     if(item.syncStatus!=="synced"){
       const payload={...item,active:item.active!==false};
       await requestApi("recurring-save",{item:payload});
@@ -480,7 +486,7 @@ function frequencyLabel(value){
 }
 async function renderRecurring(){
   const all=await allRecurring();
-  const items=all.filter(item=>item.active!==false);
+  const items=all.filter(item=>item.active!==false&&!item.deleted);
   const list=$("recurringList");
   if(!items.length){list.innerHTML='<div class="empty-state">Nessun pagamento ricorrente. Premi “Nuovo ricorrente” per aggiungerne uno.</div>';return;}
   list.innerHTML=items.map(item=>`
@@ -530,7 +536,7 @@ async function processDueRecurring(){
   const items=await allRecurring();
   let created=0;
   for(const item of items){
-    if(item.active===false) continue;
+    if(item.active===false||item.deleted) continue;
     let due=item.nextDate||item.firstDate;
     let guard=0;
     const anchorDay=item.anchorDay||Number((item.firstDate||due||today).slice(-2));
@@ -604,9 +610,9 @@ $("recurringForm").addEventListener("submit",async event=>{
 });
 $("deleteRecurringButton").addEventListener("click",async()=>{
   if(!editingRecurringId)return;
-  if(!confirm("Disattivare il pagamento ricorrente? I movimenti già registrati resteranno nell'archivio."))return;
+  if(!confirm("Eliminare definitivamente questo pagamento ricorrente? I movimenti già registrati resteranno nell'archivio."))return;
   const items=await allRecurring();const item=items.find(x=>x.id===editingRecurringId);
-  if(item){item.active=false;item.updatedAt=Date.now();item.syncStatus="pending";await recurringRequest("readwrite",item);}
+  if(item){item.deleted=true;item.active=false;item.updatedAt=Date.now();item.syncStatus="pending";await recurringRequest("readwrite",item);}
   closeRecurringForm();await renderRecurring();
   if(navigator.onLine&&BACKEND_CONFIGURED) syncAll();
 });
