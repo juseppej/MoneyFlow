@@ -172,9 +172,9 @@ footer { margin:19px 8px 0; color:#a2aba5; text-align:center; font-size:9px; lin
 .sync-btn:disabled { opacity:.55; }
 
 .cancel-edit-btn {
-  display:block; margin:8px auto 0; border:0; background:transparent;
-  color:#657269; font-size:10px; font-weight:800; letter-spacing:.5px;
-  padding:7px 12px;
+  display:block; width:100%; margin:0 auto 10px; border:1px solid var(--line); background:#f4f6f4;
+  color:#315f9b; font-size:12px; font-weight:800; letter-spacing:.3px;
+  padding:11px 12px; border-radius:10px;
 }
 .cancel-edit-btn[hidden] { display:none; }
 
@@ -367,7 +367,7 @@ footer { margin:19px 8px 0; color:#a2aba5; text-align:center; font-size:9px; lin
 .movement-amount { flex:0 0 auto; }
 .movement-actions { display:flex; align-items:center; gap:5px; flex:0 0 auto; }
 .macro-btn { font-size:clamp(7.5px, 2.15vw, 9px); padding-left:2px; padding-right:2px; overflow-wrap:anywhere; }
-.recurring-extra-row { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:1px; }
+.recurring-extra-row { display:grid; grid-template-columns:1fr; gap:7px; margin-top:1px; }
 .recurring-extra-row .text-field { min-width:0; margin:5px 0; }
 .recurring-extra-row .text-field span { font-size:8px; letter-spacing:.35px; }
 .recurring-extra-row .text-field input { min-width:0; height:37px; padding:0 7px; font-size:11px; }

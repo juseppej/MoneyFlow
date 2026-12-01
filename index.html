@@ -21,6 +21,7 @@
 
     <section class="page active" id="page-entry" data-page="entry">
     <form id="movementForm" autocomplete="off">
+      <button type="button" class="cancel-edit-btn" id="cancelEditButton" hidden>× ANNULLA E TORNA AI MOVIMENTI</button>
       <section class="entry-top">
         <label class="amount-wrap" for="amount">
           <span class="sr-only">Importo in euro</span>
@@ -60,7 +61,6 @@
       </section>
 
       <p class="form-message" id="formMessage" role="status" aria-live="polite"></p>
-      <button type="button" class="cancel-edit-btn" id="cancelEditButton" hidden>ANNULLA MODIFICA</button>
 
       <section class="bottom-actions">
         <button type="button" class="sync-btn pending" id="syncButton">
@@ -122,7 +122,6 @@
         <div class="recurring-dates-row">
           <label class="text-field"><span>IMPORTO FISSO (€) *</span><input id="recurringAmount" inputmode="decimal" required placeholder="0,00"></label>
           <label class="text-field"><span id="recurringDateLabel">DATA INIZIO *</span><input id="recurringFirstDate" type="date" required></label>
-          <label class="text-field"><span>DATA FINE</span><input id="recurringEndDate" type="date"></label>
         </div>
         <div class="section-label recurring-fields-label">MACROAREA *</div>
         <div class="macro-grid" id="recurringMacroGrid"></div>
@@ -130,11 +129,10 @@
         <div class="category-grid recurring-category-grid" id="recurringCategoryGrid"><div class="category-placeholder">Seleziona una macroarea</div></div>
         <div class="recurring-delete-row" id="recurringDeleteRow" hidden>
           <button type="button" class="delete-recurring-btn" id="deleteRecurringButton">Elimina ricorrente</button>
-          <label class="text-field"><span>INTERROMPI DAL (FACOLTATIVO)</span><input id="recurringCancelDate" type="date"></label>
         </div>
         <p class="form-message" id="recurringMessage" role="status" aria-live="polite"></p>
         <div class="recurring-extra-row">
-          <label class="text-field"><span>DETTAGLIO (FACOLTATIVO)</span><input id="recurringDetail" maxlength="100" placeholder="Dettaglio del movimento"></label>
+          <label class="text-field"><span>DETTAGLIO (FACOLTATIVO)</span><input id="recurringDetail" maxlength="100" placeholder="Es. Abbonamento streaming"></label>
           <label class="text-field"><span>NOTE (FACOLTATIVE)</span><input id="recurringNotes" maxlength="300" placeholder="Aggiungi una nota"></label>
         </div>
         <div class="recurring-form-actions">
