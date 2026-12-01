@@ -19,6 +19,7 @@
       <div class="eyebrow">GESTIONE PERSONALE</div>
     </header>
 
+    <section class="page active" id="page-entry" data-page="entry">
     <form id="movementForm" autocomplete="off">
       <section class="entry-top">
         <label class="amount-wrap" for="amount">
@@ -78,13 +79,12 @@
       </section>
       <p class="required-note">* Seleziona una macroarea per registrare</p>
     </form>
+    </section>
 
-    <section class="recent-section">
-      <div class="recent-heading">
-        <div>
-          <div class="section-label">ARCHIVIO LOCALE</div>
-          <h2>Ultimi movimenti</h2>
-        </div>
+    <section class="page" id="page-movements" data-page="movements" hidden>
+      <div class="page-heading">
+        <div class="section-label">ARCHIVIO LOCALE</div>
+        <h2>Movimenti</h2>
         <span class="count" id="movementCount">0</span>
       </div>
       <div id="movementList" class="movement-list">
@@ -92,8 +92,65 @@
       </div>
     </section>
 
+    <section class="page" id="page-recurring" data-page="recurring" hidden>
+      <div class="page-heading recurring-heading" id="recurringHeading">
+        <div>
+          <div class="section-label">PAGAMENTI PROGRAMMATI</div>
+          <h2>Ricorrenti</h2>
+        </div>
+        <button type="button" class="new-recurring-btn" id="newRecurringButton">+ Nuovo ricorrente</button>
+      </div>
+      <div class="recurring-table-wrap" id="recurringTableWrap">
+        <div class="recurring-table-head">
+          <span>Nome pagamento</span><span>Cadenza</span><span>Prossimo</span><span>Importo</span><span></span>
+        </div>
+        <div id="recurringList" class="recurring-list">
+          <div class="empty-state">Nessun pagamento ricorrente.</div>
+        </div>
+      </div>
+      <form id="recurringForm" class="recurring-form" autocomplete="off" hidden>
+        <div class="form-heading">
+          <div class="form-heading-title"><div class="section-label">CONFIGURAZIONE</div><h2 id="recurringFormTitle">Nuovo ricorrente</h2></div>
+          <label class="frequency-inline"><span>PERIODICITÀ *</span>
+            <select id="recurringFrequency" required>
+              <option value="weekly">Settimanale</option><option value="monthly">Mensile</option><option value="quarterly">Trimestrale</option><option value="halfyearly">Semestrale</option><option value="yearly">Annuale</option>
+            </select>
+          </label>
+          <button type="button" class="close-form-btn" id="closeRecurringForm" aria-label="Chiudi">×</button>
+        </div>
+        <label class="text-field"><span>NOME PAGAMENTO *</span><input id="recurringName" maxlength="100" required placeholder="Es. Netflix, Mutuo Marina"></label>
+        <div class="recurring-dates-row">
+          <label class="text-field"><span>IMPORTO FISSO (€) *</span><input id="recurringAmount" inputmode="decimal" required placeholder="0,00"></label>
+          <label class="text-field"><span id="recurringDateLabel">DATA INIZIO *</span><input id="recurringFirstDate" type="date" required></label>
+          <label class="text-field"><span>DATA FINE</span><input id="recurringEndDate" type="date"></label>
+        </div>
+        <div class="section-label recurring-fields-label">MACROAREA *</div>
+        <div class="macro-grid" id="recurringMacroGrid"></div>
+        <div class="section-label recurring-fields-label">CATEGORIA *</div>
+        <div class="category-grid recurring-category-grid" id="recurringCategoryGrid"><div class="category-placeholder">Seleziona una macroarea</div></div>
+        <div class="recurring-delete-row" id="recurringDeleteRow" hidden>
+          <button type="button" class="delete-recurring-btn" id="deleteRecurringButton">Elimina ricorrente</button>
+          <label class="text-field"><span>INTERROMPI DAL (FACOLTATIVO)</span><input id="recurringCancelDate" type="date"></label>
+        </div>
+        <p class="form-message" id="recurringMessage" role="status" aria-live="polite"></p>
+        <div class="recurring-extra-row">
+          <label class="text-field"><span>DETTAGLIO (FACOLTATIVO)</span><input id="recurringDetail" maxlength="100" placeholder="Dettaglio del movimento"></label>
+          <label class="text-field"><span>NOTE (FACOLTATIVE)</span><input id="recurringNotes" maxlength="300" placeholder="Aggiungi una nota"></label>
+        </div>
+        <div class="recurring-form-actions">
+          <button type="button" class="secondary-btn" id="cancelRecurringButton">Annulla</button>
+          <button type="submit" class="save-btn">SALVA RICORRENTE</button>
+        </div>
+      </form>
+    </section>
+
     <footer>MoneyFlow · I dati vengono conservati su questo dispositivo.</footer>
   </main>
+  <nav class="bottom-nav" aria-label="Navigazione principale">
+    <button type="button" class="nav-btn active" data-target="entry"><span>＋</span>Inserimenti</button>
+    <button type="button" class="nav-btn" data-target="movements"><span>≡</span>Movimenti</button>
+    <button type="button" class="nav-btn" data-target="recurring"><span>↻</span>Ricorrenti</button>
+  </nav>
   <script src="app.js"></script>
 </body>
 </html>

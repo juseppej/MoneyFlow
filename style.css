@@ -54,6 +54,11 @@ button, input { font: inherit; }
   border-radius:10px; font-size:10px; font-weight:800; letter-spacing:.2px;
   padding:11px 3px; min-height:40px; line-height:1.1;
 }
+.macro-btn {
+  display:flex; align-items:center; justify-content:center; text-align:center;
+  white-space:normal; overflow-wrap:anywhere; word-break:normal;
+  line-height:1.05; min-height:44px; padding:8px 3px; font-size:9px;
+}
 .macro-btn.active { border-color:var(--green); background:var(--green-soft); color:var(--green); }
 .category-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
 .category-btn { min-height:38px; padding:8px 4px; font-size:11px; font-weight:600; letter-spacing:0; }
@@ -172,3 +177,279 @@ footer { margin:19px 8px 0; color:#a2aba5; text-align:center; font-size:9px; lin
   padding:7px 12px;
 }
 .cancel-edit-btn[hidden] { display:none; }
+
+
+/* Navigazione principale fissa, con spazio per la safe area degli iPhone. */
+.app { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+.page[hidden], .recurring-form[hidden], .page-heading[hidden], .recurring-table-wrap[hidden] { display:none !important; }
+.bottom-nav {
+  position:fixed; z-index:20; left:0; right:0; bottom:0;
+  display:grid; grid-template-columns:repeat(3,1fr);
+  width:min(100%,520px); margin:0 auto;
+  padding:7px 12px calc(7px + env(safe-area-inset-bottom));
+  background:rgba(255,255,255,.97); border-top:1px solid var(--line);
+  box-shadow:0 -4px 18px #17251f0b;
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+}
+.nav-btn {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:2px; min-height:49px; border:0; border-radius:10px;
+  background:transparent; color:#87928b; font-size:10px; font-weight:700;
+}
+.nav-btn span { font-size:19px; line-height:1.1; }
+.nav-btn.active { color:var(--green); background:var(--green-soft); }
+.page-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:5px 0 16px; }
+.page-heading h2 { margin-top:4px; }
+.page-heading .count { margin-left:auto; }
+.recurring-heading { align-items:center; }
+.new-recurring-btn {
+  min-height:38px; padding:0 12px; border:0; border-radius:10px;
+  background:var(--green); color:#fff; font-size:11px; font-weight:800;
+  white-space:nowrap;
+}
+.recurring-table-wrap { width:100%; overflow:hidden; }
+.recurring-table-head,.recurring-row {
+  display:grid; grid-template-columns:minmax(0,1fr) 57px 72px 61px 27px;
+  align-items:center; column-gap:4px;
+}
+.recurring-table-head {
+  padding:0 5px 8px; color:var(--muted); font-size:8px;
+  font-weight:800; letter-spacing:.25px;
+}
+.recurring-table-head span:not(:first-child) { text-align:center; }
+.recurring-row {
+  min-height:52px; padding:6px 5px; margin-bottom:6px;
+  background:#fff; border:1px solid var(--line); border-radius:10px;
+  font-size:9px;
+}
+.recurring-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10px; }
+.recurring-frequency,.recurring-date { text-align:center; white-space:nowrap; color:#66736a; font-size:8px; }
+.recurring-amount { text-align:right; white-space:nowrap; font-size:9px; }
+.recurring-edit-btn {
+  width:27px; height:29px; border:0; border-radius:7px;
+  background:var(--green-soft); color:var(--green); font-size:17px;
+}
+.recurring-form {
+  margin-top:20px; padding:15px 13px; background:#fff;
+  border:1px solid var(--line); border-radius:14px;
+}
+.form-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+.form-heading h2 { margin-top:4px; }
+.close-form-btn { width:32px; height:32px; border:0; border-radius:9px; background:#f1f4f1; color:#5f6c63; font-size:22px; }
+.recurring-form .text-field { margin:11px 0; }
+.recurring-form .text-field input,.recurring-form select {
+  width:100%; height:41px; border:1px solid var(--line); border-radius:9px;
+  background:#fff; color:var(--ink); padding:0 10px; font-size:13px;
+}
+.recurring-fields-label { margin:16px 0 8px; }
+/* Mantiene fissa l'area categorie: Dettaglio, Note e pulsanti restano
+   alla stessa altezza sia prima sia dopo la selezione della macroarea. */
+.recurring-category-grid {
+  min-height:130px;
+  grid-auto-rows:38px;
+  align-content:start;
+}
+.recurring-category-grid .category-placeholder {
+  min-height:130px;
+  box-sizing:border-box;
+  padding-top:12px;
+  align-items:flex-start;
+}
+.recurring-form-actions { display:grid; grid-template-columns:.8fr 1.4fr; gap:8px; margin-top:15px; }
+.recurring-form-actions .save-btn { height:42px; }
+.secondary-btn {
+  border:1px solid var(--line); border-radius:10px; background:#f7f9f7;
+  color:#657269; font-size:11px; font-weight:800;
+}
+.recurring-delete-row { margin-top:16px; padding-top:12px; border-top:1px solid var(--line); }
+.recurring-delete-row[hidden] { display:none; }
+.delete-recurring-btn {
+  border:0; background:var(--red-soft); color:var(--red);
+  padding:9px 12px; border-radius:9px; font-size:11px; font-weight:800;
+}
+@media (max-width:370px) {
+  .recurring-table-head,.recurring-row {
+    grid-template-columns:minmax(0,1fr) 51px 67px 57px 25px; column-gap:3px;
+  }
+  .recurring-name { font-size:9px; }
+  .recurring-frequency,.recurring-date { font-size:7px; }
+  .recurring-amount { font-size:8px; }
+  .recurring-edit-btn { width:25px; }
+}
+
+/* Layout aggiornato: i campi finali del movimento restano in fondo alla schermata. */
+#page-entry {
+  display:flex;
+  min-height:calc(100dvh - 155px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+#movementForm {
+  display:flex;
+  flex:1;
+  flex-direction:column;
+  min-height:inherit;
+}
+#movementForm .extra-fields { margin-top:auto; padding-top:14px; }
+#movementForm .bottom-actions { margin-top:12px; }
+#movementForm .required-note { margin-bottom:0; }
+
+/* Modulo ricorrenti più compatto: periodicità accanto al titolo e date in riga. */
+.recurring-form {
+  display:flex;
+  flex-direction:column;
+  min-height:66vh;
+}
+.recurring-form[hidden] { display:none !important; }
+.form-heading { gap:8px; }
+.form-heading-title { min-width:0; flex:1 1 auto; }
+.form-heading-title h2 { white-space:nowrap; }
+.frequency-inline {
+  display:flex;
+  flex:0 1 116px;
+  min-width:94px;
+  flex-direction:column;
+  gap:4px;
+}
+.frequency-inline > span {
+  color:var(--muted);
+  font-size:8px;
+  font-weight:800;
+  letter-spacing:.6px;
+  white-space:nowrap;
+}
+.frequency-inline select {
+  width:100%;
+  height:34px;
+  min-width:0;
+  padding:0 5px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:#fff;
+  color:var(--ink);
+  font-size:11px;
+}
+.recurring-dates-row {
+  display:grid;
+  grid-template-columns:.82fr 1fr 1fr;
+  gap:7px;
+  margin:11px 0 0;
+}
+.recurring-dates-row .text-field { min-width:0; margin:0; }
+.recurring-dates-row .text-field span {
+  min-height:19px;
+  font-size:8px;
+  letter-spacing:.45px;
+  line-height:1.15;
+}
+.recurring-dates-row .text-field input {
+  min-width:0;
+  height:38px;
+  padding:0 4px;
+  font-size:10px;
+}
+.recurring-form .text-field { margin:9px 0; }
+.recurring-extra-row { margin-top:auto; padding-top:14px; }
+.recurring-form-actions { margin-top:8px; padding-top:0; }
+.recurring-form-actions .save-btn { min-width:0; font-size:10px; }
+.recurring-delete-row { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
+.recurring-delete-row .text-field { flex:1 1 145px; min-width:0; margin:0; }
+.recurring-delete-row .text-field input { height:38px; }
+@media (max-width:370px) {
+  .frequency-inline { flex-basis:102px; min-width:88px; }
+  .form-heading-title h2 { font-size:15px; }
+  .recurring-dates-row { grid-template-columns:.78fr 1fr 1fr; gap:5px; }
+  .recurring-dates-row .text-field input { font-size:9px; }
+}
+
+
+/* Correzioni di allineamento e adattamento dei testi lunghi. */
+.movement { justify-content:flex-start; }
+.movement-main { flex:1 1 auto; min-width:0; text-align:left; }
+.movement-amount { flex:0 0 auto; }
+.movement-actions { display:flex; align-items:center; gap:5px; flex:0 0 auto; }
+.macro-btn { font-size:clamp(7.5px, 2.15vw, 9px); padding-left:2px; padding-right:2px; overflow-wrap:anywhere; }
+.recurring-extra-row { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:1px; }
+.recurring-extra-row .text-field { min-width:0; margin:5px 0; }
+.recurring-extra-row .text-field span { font-size:8px; letter-spacing:.35px; }
+.recurring-extra-row .text-field input { min-width:0; height:37px; padding:0 7px; font-size:11px; }
+@media (max-width:370px) {
+  .movement { gap:6px; padding-left:9px; padding-right:9px; }
+  .movement-action { width:27px; height:28px; }
+  .movement-actions { gap:3px; }
+  .recurring-extra-row { gap:5px; }
+  .recurring-extra-row .text-field input { font-size:10px; }
+}
+
+
+/* v9 — layout fluido in base all'altezza reale del dispositivo.
+   La pagina riempie lo spazio disponibile; se il contenuto supera lo
+   schermo, resta possibile scorrere senza tagliare campi o pulsanti. */
+html { min-height:100%; }
+body { min-height:100vh; min-height:100dvh; }
+.app {
+  display:flex;
+  flex-direction:column;
+  min-height:100vh;
+  min-height:100dvh;
+  padding-bottom:calc(76px + env(safe-area-inset-bottom));
+}
+.topbar { flex:0 0 auto; }
+.page.active { flex:1 0 auto; }
+#page-entry {
+  flex:1 0 auto;
+  min-height:calc(100vh - 155px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  min-height:calc(100dvh - 155px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+#movementForm { min-height:inherit; }
+#page-recurring.form-open {
+  display:flex;
+  flex:1 0 auto;
+  flex-direction:column;
+  min-height:0;
+}
+#page-recurring.form-open .recurring-form {
+  flex:1 0 auto;
+  min-height:clamp(0px, calc(100dvh - 150px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 900px);
+}
+.recurring-form { min-height:0; }
+.recurring-extra-row { margin-top:auto; }
+footer { flex:0 0 auto; }
+@media (max-height:700px) {
+  #page-entry { min-height:calc(100dvh - 135px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  #page-recurring.form-open .recurring-form {
+    min-height:0;
+  }
+}
+
+
+/* v10 — altezza elastica e larghezza stabile tra le schermate. */
+html {
+  min-height:100%;
+  scrollbar-gutter:stable;
+}
+body {
+  min-height:100vh;
+  min-height:100dvh;
+}
+.app {
+  min-height:100vh;
+  min-height:100dvh;
+  height:auto;
+}
+/* La pagina occupa lo spazio libero, ma può crescere se il contenuto è più alto. */
+.page.active {
+  flex:1 0 auto;
+}
+#page-entry {
+  min-height:0;
+}
+#movementForm {
+  min-height:0;
+}
+footer {
+  margin-top:auto;
+  padding-bottom:4px;
+}
+/* Mantiene la stessa larghezza utile anche quando una schermata scorre e l'altra no. */
+@supports not (scrollbar-gutter: stable) {
+  html { overflow-y:scroll; }
+}

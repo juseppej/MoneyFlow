@@ -13,9 +13,10 @@ const FALLBACK_CATEGORIES = {
 const API_URL = "https://moneyflow-api.juseppej.workers.dev";
 const PASSWORD_STORAGE_KEY = "moneyflow_worker_password";
 const DB_NAME = "MoneyFlowDB";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE = "movements";
 const DELETE_STORE = "deletions";
+const RECURRING_STORE = "recurring";
 
 let db;
 let categories = FALLBACK_CATEGORIES;
@@ -24,6 +25,9 @@ let selectedMacro = "";
 let selectedCategory = "";
 let editingId = null;
 let syncInProgress = false;
+let editingRecurringId = null;
+let recurringMacro = "";
+let recurringCategory = "";
 
 const $ = id => document.getElementById(id);
 const money = value => new Intl.NumberFormat("it-IT", {style:"currency",currency:"EUR"}).format(value);
@@ -37,8 +41,7 @@ const formatDate = value => {
   return `${day}/${month}/${year}`;
 };
 function updateDateLabel(){
-  const label=$("dateLabel");
-  if(label) label.textContent=formatDate($("date").value||localDate());
+  $("dateLabel").textContent=formatDate($("date").value||localDate());
 }
 function openDatePicker(){
   const picker=$("datePicker");
@@ -57,12 +60,16 @@ function openDatabase() {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const database = req.result;
+      let store;
       if (!database.objectStoreNames.contains(STORE)) {
-        const store = database.createObjectStore(STORE,{keyPath:"id"});
+        store = database.createObjectStore(STORE,{keyPath:"id"});
         store.createIndex("date","date");
       }
       if (!database.objectStoreNames.contains(DELETE_STORE)) {
         database.createObjectStore(DELETE_STORE,{keyPath:"id"});
+      }
+      if (!database.objectStoreNames.contains(RECURRING_STORE)) {
+        database.createObjectStore(RECURRING_STORE,{keyPath:"id"});
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -77,7 +84,10 @@ function requestResult(req) {
 }
 async function allMovements() {
   const rows = await requestResult(db.transaction(STORE,"readonly").objectStore(STORE).getAll());
-  return rows.sort((a,b) => (b.createdAt||0)-(a.createdAt||0));
+  return rows.sort((a,b) =>
+    String(b.date||"").localeCompare(String(a.date||"")) ||
+    (b.createdAt||0)-(a.createdAt||0)
+  );
 }
 async function allDeletions() {
   return requestResult(db.transaction(DELETE_STORE,"readonly").objectStore(DELETE_STORE).getAll());
@@ -90,6 +100,7 @@ async function putMovement(item) {
 async function removeMovementLocal(item) {
   const tx = db.transaction([STORE,DELETE_STORE],"readwrite");
   tx.objectStore(STORE).delete(item.id);
+  // A delete instruction is retained locally until Google confirms it.
   tx.objectStore(DELETE_STORE).put({id:item.id, createdAt:Date.now()});
   return new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});
 }
@@ -98,6 +109,7 @@ async function removeTombstone(id) {
   tx.objectStore(DELETE_STORE).delete(id);
   return new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
 }
+
 function escapeHtml(value) {
   return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
@@ -142,20 +154,22 @@ function render(items) {
   const list=$("movementList");
   if(!items.length){list.innerHTML='<div class="empty-state">Ancora nessun movimento.</div>';}
   else {
-    list.innerHTML=items.slice(0,12).map(item=>{
+    list.innerHTML=items.map(item=>{
       const sign=item.type==="uscita"?"−":"+";
       const title=item.detail||item.category||item.macro||"Movimento";
       const date=item.date?new Date(`${item.date}T12:00:00`).toLocaleDateString("it-IT"):"";
       const subtitle=`${item.macro||""}${item.category?" · "+item.category:""}${date?" · "+date:""}`;
       const pending=item.syncStatus!=="synced";
       return `<article class="movement ${pending?"pending-sync":"synced"}${editingId===item.id?" editing":""}" data-id="${escapeHtml(item.id)}">
-        <button type="button" class="movement-action delete-movement" aria-label="Elimina movimento" title="Elimina">🗑</button>
         <div class="movement-main">
           <div class="movement-title">${escapeHtml(title)}</div>
           <div class="movement-sub">${escapeHtml(subtitle)}</div>
         </div>
         <div class="movement-amount ${item.type}">${sign} ${money(Number(item.amount||0))}</div>
-        <button type="button" class="movement-action edit-movement" aria-label="Modifica movimento" title="Modifica">✎</button>
+        <div class="movement-actions">
+          <button type="button" class="movement-action delete-movement" aria-label="Elimina movimento" title="Elimina">🗑</button>
+          <button type="button" class="movement-action edit-movement" aria-label="Modifica movimento" title="Modifica">✎</button>
+        </div>
       </article>`;
     }).join("");
     list.querySelectorAll(".delete-movement").forEach(btn=>btn.addEventListener("click",async()=>{
@@ -201,9 +215,36 @@ function resetForm(){
   $("cancelEditButton").hidden=true;
   $("formMessage").textContent="";
 }
+function chooseReplacement(label, options){
+  if(!options.length)return null;
+  const menu=options.map((value,index)=>`${index+1}. ${value}`).join("\n");
+  const answer=window.prompt(`${label}\n\n${menu}\n\nDigita il numero della scelta:`,"1");
+  if(answer===null)return null;
+  const index=Number(answer.trim())-1;
+  return Number.isInteger(index)&&index>=0&&index<options.length?options[index]:null;
+}
 function loadForEdit(item){
-  editingId=item.id; movementType=item.type; selectedMacro=item.macro||"";
-  selectedCategory=item.category||"";
+  let macro=item.macro||"";
+  let category=item.category||"";
+  const macroStillExists=Object.prototype.hasOwnProperty.call(categories,macro);
+  if(!macroStillExists){
+    const replacement=chooseReplacement(`La macroarea \"${macro}\" non esiste più. Scegli la nuova macroarea:`,Object.keys(categories));
+    if(!replacement){showMessage("Modifica annullata: scegli una macroarea valida.",true);return;}
+    macro=replacement;
+  }
+  const validCategories=categories[macro]||[];
+  if(category&&(macro!==item.macro||!validCategories.includes(category))){
+    const replacement=chooseReplacement(`La categoria \"${category}\" non è disponibile per \"${macro}\". Scegli la nuova categoria:`,validCategories);
+    if(!replacement){showMessage("Modifica annullata: scegli una categoria valida.",true);return;}
+    category=replacement;
+  }else if(!category&&macro!==item.macro&&validCategories.length){
+    const replacement=chooseReplacement(`Hai cambiato macroarea in \"${macro}\". Scegli la categoria:`,validCategories);
+    if(!replacement){showMessage("Modifica annullata: scegli una categoria valida.",true);return;}
+    category=replacement;
+  }
+  showPage("entry");
+  editingId=item.id; movementType=item.type; selectedMacro=macro;
+  selectedCategory=category;
   $("amount").value=String(item.amount).replace(".",",");
   $("date").value=item.date||localDate(); updateDateLabel();
   $("detail").value=item.detail||"";$("notes").value=item.notes||"";
@@ -212,7 +253,7 @@ function loadForEdit(item){
   save.textContent="SALVA MODIFICHE";save.classList.add("edit-mode");
   $("cancelEditButton").hidden=false;
   window.scrollTo({top:0,behavior:"smooth"});$("amount").focus({preventScroll:true});
-  showMessage("Modifica il movimento e premi SALVA MODIFICHE.");
+  showMessage("Verifica i dati e premi SALVA MODIFICHE per aggiornare il movimento.");
 }
 async function loadCategoriesFromGoogle(){
   if(!navigator.onLine)return;
@@ -222,10 +263,11 @@ async function loadCategoriesFromGoogle(){
       const cleaned={};
       for(const [macro,values] of Object.entries(result.categories))
         cleaned[macro]=values.map(v=>String(v).trim()).filter(Boolean);
-      categories=cleaned;populateMacros();populateCategories();
+      categories=cleaned;populateMacros();populateCategories();populateRecurringMacros();populateRecurringCategories();
     }
   }catch(error){console.warn("Categorie Google non raggiungibili; uso quelle locali.",error);}
 }
+
 // Requests go through the Cloudflare Worker. The access password is entered
 // on this device and kept locally; it is never included in the published source.
 function getWorkerPassword(){
@@ -321,8 +363,223 @@ async function syncAll(){
     syncInProgress=false;$("syncButton").disabled=false;
   }
 }
-document.querySelectorAll(".type-btn").forEach(button=>button.addEventListener("click",()=>setMovementType(button.dataset.type)));
 
+// Navigazione tra le tre schermate.
+function showPage(name){
+  document.querySelectorAll(".page").forEach(page=>{
+    const active=page.dataset.page===name;
+    page.hidden=!active;page.classList.toggle("active",active);
+  });
+  document.querySelectorAll(".nav-btn").forEach(button=>button.classList.toggle("active",button.dataset.target===name));
+  window.scrollTo(0,0);
+}
+document.querySelectorAll(".nav-btn").forEach(button=>button.addEventListener("click",()=>showPage(button.dataset.target)));
+
+function recurringRequest(mode, value){
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(RECURRING_STORE,mode);
+    const store=tx.objectStore(RECURRING_STORE);
+    let req;
+    if(mode==="readonly") req=store.getAll();
+    else if(value===null) req=store.clear();
+    else req=store.put(value);
+    tx.oncomplete=()=>resolve(req?req.result:undefined);
+    tx.onerror=()=>reject(tx.error);
+    tx.onabort=()=>reject(tx.error);
+  });
+}
+async function allRecurring(){
+  const rows=await recurringRequest("readonly");
+  return rows.sort((a,b)=>(a.nextDate||"").localeCompare(b.nextDate||""));
+}
+const addMonthsToDate=(iso,months,anchorDay=null)=>{
+  const [y,m,d]=iso.split("-").map(Number);
+  const targetMonth=m-1+months;
+  const targetYear=y+Math.floor(targetMonth/12);
+  const month=((targetMonth%12)+12)%12;
+  const lastDay=new Date(targetYear,month+1,0).getDate();
+  const day=Math.min(anchorDay||d,lastDay);
+  return `${targetYear}-${String(month+1).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+};
+const frequencyMonths={monthly:1,quarterly:3,halfyearly:6,yearly:12};
+function nextRecurringDate(date,frequency,anchorDay){
+  if(frequency==="weekly"){
+    const [y,m,d]=date.split("-").map(Number);
+    const next=new Date(Date.UTC(y,m-1,d+7));
+    return `${next.getUTCFullYear()}-${String(next.getUTCMonth()+1).padStart(2,"0")}-${String(next.getUTCDate()).padStart(2,"0")}`;
+  }
+  return addMonthsToDate(date,frequencyMonths[frequency]||1,anchorDay);
+}
+function populateRecurringMacros(){
+  const grid=$("recurringMacroGrid");
+  if(!grid)return;
+  grid.innerHTML=Object.keys(categories).map(macro=>
+    `<button type="button" class="macro-btn${recurringMacro===macro?" active":""}" data-macro="${escapeHtml(macro)}">${escapeHtml(macro)}</button>`
+  ).join("");
+  grid.querySelectorAll(".macro-btn").forEach(button=>button.addEventListener("click",()=>{
+    recurringMacro=button.dataset.macro;recurringCategory="";
+    populateRecurringMacros();populateRecurringCategories();
+  }));
+}
+function populateRecurringCategories(){
+  const grid=$("recurringCategoryGrid");
+  if(!grid)return;
+  const list=recurringMacro?(categories[recurringMacro]||[]):[];
+  if(!recurringMacro){grid.innerHTML='<div class="category-placeholder">Seleziona una macroarea</div>';return;}
+  if(!list.length){grid.innerHTML='<div class="category-placeholder">Nessuna categoria disponibile</div>';return;}
+  grid.innerHTML=list.map(category=>
+    `<button type="button" class="category-btn${recurringCategory===category?" active":""}" data-category="${escapeHtml(category)}">${escapeHtml(category)}</button>`
+  ).join("");
+  grid.querySelectorAll(".category-btn").forEach(button=>button.addEventListener("click",()=>{
+    recurringCategory=button.dataset.category;populateRecurringCategories();
+  }));
+}
+function frequencyLabel(value){
+  return ({weekly:"Settimanale",monthly:"Mensile",quarterly:"Trimestrale",halfyearly:"Semestrale",yearly:"Annuale"})[value]||"Mensile";
+}
+async function renderRecurring(){
+  const all=await allRecurring();
+  const items=all.filter(item=>!item.endDate||!item.nextDate||item.nextDate<=item.endDate);
+  const list=$("recurringList");
+  if(!items.length){list.innerHTML='<div class="empty-state">Nessun pagamento ricorrente. Premi “Nuovo ricorrente” per aggiungerne uno.</div>';return;}
+  list.innerHTML=items.map(item=>`
+    <div class="recurring-row">
+      <strong class="recurring-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</strong>
+      <span class="recurring-frequency">${frequencyLabel(item.frequency)}</span>
+      <span class="recurring-date">${formatDate(item.nextDate)}</span>
+      <strong class="recurring-amount">${money(item.amount)}</strong>
+      <button type="button" class="recurring-edit-btn" data-id="${escapeHtml(item.id)}" aria-label="Modifica ${escapeHtml(item.name)}" title="Modifica">✎</button>
+    </div>`).join("");
+  list.querySelectorAll(".recurring-edit-btn").forEach(btn=>btn.addEventListener("click",()=>openRecurringForm(items.find(x=>x.id===btn.dataset.id))));
+}
+function setRecurringMessage(message,isError=false){
+  const el=$("recurringMessage");el.textContent=message;el.classList.toggle("error",isError);
+}
+function openRecurringForm(item=null){
+  editingRecurringId=item?.id||null;
+  recurringMacro=item?.macro||"";recurringCategory=item?.category||"";
+  $("recurringForm").hidden=false;
+  $("page-recurring").classList.add("form-open");
+  // In modalità inserimento/modifica mostra soltanto la maschera.
+  $("recurringHeading").hidden=true;
+  $("recurringTableWrap").hidden=true;
+  $("recurringFormTitle").textContent=item?"Modifica ricorrente":"Nuovo ricorrente";
+  $("recurringName").value=item?.name||"";
+  $("recurringDetail").value=item?.detail||"";
+  $("recurringNotes").value=item?.notes||"";
+  $("recurringAmount").value=item?String(item.amount).replace(".",","):"";
+  $("recurringDateLabel").textContent=item?"PROSSIMO ADDEBITO *":"DATA INIZIO *";
+  $("recurringFirstDate").value=item?.nextDate||localDate();
+  $("recurringFrequency").value=item?.frequency||"monthly";
+  $("recurringEndDate").value=item?.endDate||"";
+  $("recurringDeleteRow").hidden=!item;
+  $("recurringCancelDate").value="";
+  populateRecurringMacros();populateRecurringCategories();setRecurringMessage("");
+  $("recurringForm").scrollIntoView({behavior:"smooth",block:"start"});
+  $("recurringName").focus({preventScroll:true});
+}
+function closeRecurringForm(){
+  $("recurringForm").hidden=true;
+  $("page-recurring").classList.remove("form-open");
+  $("recurringHeading").hidden=false;
+  $("recurringTableWrap").hidden=false;
+  editingRecurringId=null;recurringMacro="";recurringCategory="";
+  $("recurringForm").reset();$("recurringDateLabel").textContent="DATA INIZIO *";setRecurringMessage("");
+}
+async function processDueRecurring(){
+  const today=localDate();
+  const items=await allRecurring();
+  let created=0;
+  for(const item of items){
+    let due=item.nextDate||item.firstDate;
+    let guard=0;
+    const anchorDay=item.anchorDay||Number((item.firstDate||due||today).slice(-2));
+    while(due&&due<=today&&(!item.endDate||due<=item.endDate)&&guard<600){
+      const occurrenceId=`rec-${item.id}-${due}`;
+      const exists=await requestResult(db.transaction(STORE,"readonly").objectStore(STORE).get(occurrenceId));
+      if(!exists){
+        await putMovement({
+          id:occurrenceId,type:"uscita",date:due,amount:Number(item.amount),macro:item.macro,category:item.category,
+          detail:item.detail||"",notes:item.notes||"",
+          createdAt:Date.now(),updatedAt:Date.now(),syncStatus:"pending",syncedAt:null,
+          recurringId:item.id,recurringDate:due
+        });
+        created++;
+      }
+      const next=nextRecurringDate(due,item.frequency,anchorDay);
+      if(!next||next<=due)break;
+      due=next;
+      guard++;
+    }
+    if(due!==item.nextDate){
+      item.nextDate=due;
+      item.updatedAt=Date.now();
+      await recurringRequest("readwrite",item);
+    }
+  }
+  if(created){
+    await refresh();
+    showMessage(`${created} addebito/i ricorrente/i registrato/i.`);
+    if(navigator.onLine)syncAll();
+  }
+  await renderRecurring();
+}
+$("newRecurringButton").addEventListener("click",()=>openRecurringForm());
+$("closeRecurringForm").addEventListener("click",closeRecurringForm);
+$("cancelRecurringButton").addEventListener("click",closeRecurringForm);
+$("recurringForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const amount=Number($("recurringAmount").value.trim().replace(/\s/g,"").replace(",","."));
+  if(!Number.isFinite(amount)||amount<=0){setRecurringMessage("Inserisci un importo valido.",true);return;}
+  if(!recurringMacro){setRecurringMessage("Seleziona una macroarea.",true);return;}
+  if(!recurringCategory){setRecurringMessage("Seleziona una categoria.",true);return;}
+  const firstDate=$("recurringFirstDate").value;
+  const endDate=$("recurringEndDate").value;
+  if(!firstDate){setRecurringMessage("Indica la data del primo addebito.",true);return;}
+  if(endDate&&endDate<firstDate){setRecurringMessage("La data fine non può precedere il primo addebito.",true);return;}
+  const old=editingRecurringId?(await allRecurring()).find(x=>x.id===editingRecurringId):null;
+  const item={
+    id:editingRecurringId||makeId(),name:$("recurringName").value.trim(),
+    detail:$("recurringDetail").value.trim(),notes:$("recurringNotes").value.trim(),
+    amount:Math.round(amount*100)/100,firstDate:old?.firstDate||firstDate,
+    nextDate:old?old.nextDate:firstDate,anchorDay:old?.anchorDay||Number(firstDate.slice(-2)),frequency:$("recurringFrequency").value,
+    endDate:endDate||"",macro:recurringMacro,category:recurringCategory,
+    createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()
+  };
+  if(old&&firstDate!==old.nextDate){
+    item.nextDate=firstDate;
+    item.firstDate=firstDate;
+    item.anchorDay=Number(firstDate.slice(-2));
+  }
+  await recurringRequest("readwrite",item);
+  closeRecurringForm();
+  // Processa subito anche il primo pagamento: se la data è oggi o nel passato,
+  // crea tutte le occorrenze dovute e aggiorna nextDate alla prossima scadenza.
+  await processDueRecurring();
+  await renderRecurring();
+  setRecurringMessage("");
+});
+$("deleteRecurringButton").addEventListener("click",async()=>{
+  if(!editingRecurringId)return;
+  const cancelDate=$("recurringCancelDate").value;
+  if(cancelDate){
+    const items=await allRecurring();const item=items.find(x=>x.id===editingRecurringId);
+    if(item){
+      const [y,m,d]=cancelDate.split("-").map(Number);
+      const previous=new Date(y,m-1,d-1);
+      item.endDate=`${previous.getFullYear()}-${String(previous.getMonth()+1).padStart(2,"0")}-${String(previous.getDate()).padStart(2,"0")}`;
+      await recurringRequest("readwrite",item);
+    }
+  }else{
+    if(!confirm("Eliminare il ricorrente? I movimenti già registrati resteranno nell'archivio."))return;
+    const tx=db.transaction(RECURRING_STORE,"readwrite");
+    tx.objectStore(RECURRING_STORE).delete(editingRecurringId);
+    await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+  }
+  closeRecurringForm();await renderRecurring();await processDueRecurring();
+});
+
+document.querySelectorAll(".type-btn").forEach(button=>button.addEventListener("click",()=>setMovementType(button.dataset.type)));
 $("movementForm").addEventListener("submit",async event=>{
   event.preventDefault();$("formMessage").classList.remove("error");
   const amount=Number($("amount").value.trim().replace(/\s/g,"").replace(",","."));
@@ -345,6 +602,13 @@ $("movementForm").addEventListener("submit",async event=>{
     if(navigator.onLine)syncAll();
   }catch(error){console.error(error);showMessage("Non è stato possibile salvare il movimento.",true);}
 });
+$("dateButton").addEventListener("click",openDatePicker);
+$("datePicker").addEventListener("change",()=>{
+  if($("datePicker").value){
+    $("date").value=$("datePicker").value;
+    updateDateLabel();
+  }
+});
 $("syncButton").addEventListener("click",syncAll);
 $("cancelEditButton").addEventListener("click",()=>{
   resetForm();showMessage("Modifica annullata.");
@@ -352,7 +616,7 @@ $("cancelEditButton").addEventListener("click",()=>{
 window.addEventListener("online",()=>{showMessage("Connessione ripristinata: sincronizzazione in corso.");syncAll();});
 (async function init(){
   $("date").value=localDate();updateDateLabel();populateMacros();populateCategories();
-  try{db=await openDatabase();await refresh();await loadCategoriesFromGoogle();if(navigator.onLine)await syncAll();}
+  try{db=await openDatabase();await refresh();await loadCategoriesFromGoogle();populateRecurringMacros();populateRecurringCategories();await processDueRecurring();await renderRecurring();if(navigator.onLine)await syncAll();}
   catch(error){console.error(error);showMessage("Impossibile aprire l'archivio locale.",true);}
   if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("./sw.js").catch(console.warn);
 })();
